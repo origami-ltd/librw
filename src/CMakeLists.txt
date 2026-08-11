@@ -157,6 +157,12 @@ if(LIBRW_PLATFORM_GL3)
             PUBLIC
                 glfw
             )
+    elseif (LIBRW_GL3_GFXLIB STREQUAL "SDL2" AND EMSCRIPTEN)
+        # SDL2 comes from emscripten's own port: a flag on both the compile and link lines,
+        # with no library to find.
+        target_compile_definitions(librw PUBLIC LIBRW_SDL2)
+        target_compile_options(librw PUBLIC "-sUSE_SDL=2")
+        target_link_options(librw PUBLIC "-sUSE_SDL=2")
     elseif (LIBRW_GL3_GFXLIB STREQUAL "SDL2")
         if (NOT TARGET SDL2::SDL2)
             find_package(SDL2 CONFIG)
@@ -171,7 +177,7 @@ if(LIBRW_PLATFORM_GL3)
         )
     endif()
     
-    if(NOT ANDROID)
+    if(NOT ANDROID AND NOT EMSCRIPTEN)
         set(OpenGL_GL_PREFERENCE GLVND)
         find_package(OpenGL)
         if(TARGET OpenGL::OpenGL)

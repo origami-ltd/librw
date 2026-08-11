@@ -91,6 +91,16 @@ const char *shaderDecl100es =
 "#define FRAGCOLOR(c) (gl_FragColor = c)\n"
 "precision highp float;\n"
 "precision highp int;\n";
+// GLSL ES 3.00. WebGL 2 exposes exactly this and no more — 3.10 es is not available in any
+// browser — and every construct the 3.10 declaration relies on is already core in 3.00.
+const char *shaderDecl300es =
+"#version 300 es\n"
+"#define VSIN(index) layout(location = index) in\n"
+"#define VSOUT out\n"
+"#define FSIN in\n"
+"#define FRAGCOLOR(c) (fragColor = c)\n"
+"precision highp float;\n"
+"precision highp int;\n";
 const char *shaderDecl310es =
 "#version 310 es\n"
 "#define VSIN(index) layout(location = index) in\n"
@@ -1550,6 +1560,18 @@ startSDL2(void)
 
 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, glGlobals.numSamples);
 
+#ifdef __EMSCRIPTEN__
+	// One profile, no probing: emscripten maps GLES 3 onto WebGL 2 and there is nothing else to
+	// fall back to. Walking the desktop profile list here just creates a window with attributes
+	// the browser ignores.
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	win = SDL_CreateWindow(glGlobals.winTitle, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
+	                       glGlobals.winWidth, glGlobals.winHeight, SDL_WINDOW_OPENGL);
+	gl3Caps.gles = 1;
+	gl3Caps.glversion = 30;
+#else
 	int i;
 	for(i = 0; profiles[i].gl; i++){
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, profiles[i].gl);
@@ -1571,12 +1593,16 @@ startSDL2(void)
 			break;
 		}
 	}
+#endif
 	if(win == nil){
 		RWERROR((ERR_GENERAL, SDL_GetError()));
 		return 0;
 	}
 	ctx = SDL_GL_CreateContext(win);
 
+	// GLAD still runs in the browser: rwgl3.h macro-defines every GL entry point to a glad_*
+	// pointer, so skipping the loader leaves the whole table null. Emscripten resolves them
+	// through SDL_GL_GetProcAddress (needs -sGL_ENABLE_GET_PROC_ADDRESS).
 	if (!((gl3Caps.gles ? gladLoadGLES2Loader : gladLoadGLLoader) ((GLADloadproc) SDL_GL_GetProcAddress, gl3Caps.glversion)) ) {
 		RWERROR((ERR_GENERAL, "gladLoadGLLoader failed"));
 		SDL_GL_DeleteContext(ctx);
@@ -1794,8 +1820,10 @@ initOpenGL(void)
 	glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &gl3Caps.maxAnisotropy);
 
 	if(gl3Caps.gles){
-		if(gl3Caps.glversion >= 30)
+		if(gl3Caps.glversion >= 31)
 			shaderDecl = shaderDecl310es;
+		else if(gl3Caps.glversion >= 30)
+			shaderDecl = shaderDecl300es;
 		else
 			shaderDecl = shaderDecl100es;
 	}else{
