@@ -607,7 +607,10 @@ struct World;
 struct Atomic
 {
 	PLUGINBASE
-	typedef void (*RenderCB)(Atomic *atomic);
+	/* Returns the atomic. RenderWare's own RpAtomicCallBackRender does, and every consumer casts
+	   between the two — harmless where a mismatched return is ignored, fatal on wasm, which
+	   validates indirect call signatures and traps. */
+	typedef Atomic *(*RenderCB)(Atomic *atomic);
 	enum { ID = 1 };
 	enum {
 	// flags
@@ -661,7 +664,7 @@ struct Atomic
 	bool streamWriteClump(Stream *stream, FrameList_ *frmlst);
 	uint32 streamGetSize(void);
 
-	static void defaultRenderCB(Atomic *atomic);
+	static Atomic *defaultRenderCB(Atomic *atomic);
 };
 
 void registerAtomicRightsPlugin(void);
