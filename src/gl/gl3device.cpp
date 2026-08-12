@@ -1417,10 +1417,15 @@ showRaster(Raster *raster, uint32 flags)
 //		raster->width, raster->height);
 
 #ifdef LIBRW_SDL2
+#ifndef __EMSCRIPTEN__
+	// Nothing to set in the browser: the page has no swap interval, and emscripten routes this
+	// to emscripten_set_main_loop_timing, which warns on every frame when the loop is driven by
+	// Asyncify rather than by set_main_loop. Presentation is the compositor's job there.
 	if(flags & Raster::FLIPWAITVSYNCH)
 		SDL_GL_SetSwapInterval(1);
 	else
 		SDL_GL_SetSwapInterval(0);
+#endif
 	SDL_GL_SwapWindow(glGlobals.window);
 #else
 	if(flags & Raster::FLIPWAITVSYNCH)
